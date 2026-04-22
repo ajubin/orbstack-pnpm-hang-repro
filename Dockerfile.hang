@@ -1,0 +1,33 @@
+# Reproduces the silent hang.
+#
+# Build:
+#   docker build -t hang-repro -f Dockerfile.hang .
+#
+# Observe:
+#   ... #N M.S Progress: resolved 462, reused 0, downloaded 0, added 0
+#   ... (never progresses; no further output, no errors, no timeouts)
+#
+# Control case that works (proves the network and image are functional):
+#   docker run --rm -v "$PWD":/app -w /app node:22-alpine \
+#       sh -c 'corepack enable && pnpm install'
+#   # → completes in ~20s
+#
+# Also works (proves HTTPS to the same registry is reachable from inside the
+# build container, one-shot requests are fine):
+#   RUN apk add --no-cache curl && \
+#       curl -o /tmp/x.tgz https://registry.npmjs.org/react/-/react-18.3.1.tgz
+
+FROM node:22-alpine
+
+ENV CI=true
+# Optional: if you tested with a corporate HTTPS-intercepting proxy, set
+# NODE_TLS_REJECT_UNAUTHORIZED=0. Not required to reproduce on public npm.
+
+RUN corepack enable
+
+WORKDIR /app
+COPY package.json ./
+
+# Default network-concurrency (16) is the same as in docker/desktop-feedback#260.
+# Setting --network-concurrency=1 or =8 does NOT fix the hang in OrbStack build.
+RUN pnpm install
