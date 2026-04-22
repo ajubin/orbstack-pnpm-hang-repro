@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker build -t hang-repro -f Dockerfile.hang .)",
+      "Bash(docker run --rm -e CI=true -v \"$PWD\":/app -w /app node:22-alpine sh -c 'corepack enable && pnpm install')",
+      "Bash(orb version)",
+      "Bash(docker version)",
+      "Bash(docker build -t hang-repro-test -f Dockerfile.hang-test .)",
+      "Bash(DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0 docker build -t hang-repro-legacy -f Dockerfile.hang .)",
+      "Bash(docker build --network=host -t hang-repro-host -f Dockerfile.hang .)",
+      "Bash(sw_vers)",
+      "Bash(node --version)",
+      "Bash(system_profiler SPHardwareDataType)",
+      "Bash(npm --version)",
+      "Bash(corepack pnpm --version)",
+      "Bash(docker context list)",
+      "Bash(chmod +x get-env-info.sh test-all-scenarios.sh)",
+      "Bash(git add .)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

@@ -1,0 +1,13 @@
+# Test with different network concurrency settings to reproduce the hang
+
+FROM node:22-alpine
+
+ENV CI=true
+
+RUN corepack enable
+
+WORKDIR /app
+COPY package.json ./
+
+# Test with network-concurrency=1
+RUN pnpm install --network-concurrency=1

@@ -28,9 +28,14 @@ Evidence points to a bad interaction between **pnpm 10 / undici** and **OrbStack
 git clone <this-repo>
 cd orbstack-pnpm-hang-repro
 
-# Hangs after "resolved N, downloaded 0, added 0" and never progresses:
+# Quick test - may or may not hang depending on your environment:
 docker build -t hang-repro -f Dockerfile.hang .
+
+# Or run comprehensive tests:
+./test-all-scenarios.sh
 ```
+
+**📊 See [TEST_RESULTS.md](TEST_RESULTS.md) for a complete matrix of tested environments and results.**
 
 Compare with the same commands via `docker run`, which succeeds in ~20s:
 
@@ -88,3 +93,61 @@ OrbStack's build-time network sandbox drops or mishandles **long-lived HTTP conn
 - Strace `pnpm install` inside `docker build` to see the syscall at which it blocks (expected: `poll`/`epoll_wait` on a socket that will never see data)
 - Verify by forcing `undici` to HTTP/1.1 without keep-alive — no stable env flag exists; patching `undici` would confirm
 - Check whether OrbStack's build-time conntrack / NAT has a lower idle timeout than the per-request window used by `undici`'s agent pool
+
+## Environment where the issue does NOT reproduce (April 2026)
+
+**Note**: The hang described above could not be reproduced in the following environment, suggesting the issue may have been resolved in newer versions.
+
+### System Specifications
+- **macOS**: 26.3.1 (25D771280a)
+- **Hardware**: MacBook Pro (M1 Pro, 32 GB RAM)
+- **Host pnpm**: 8.15.4 (via corepack)
+- **Host Node**: 24.3.0
+- **Host npm**: 10.4.0
+
+### OrbStack & Docker
+- **OrbStack**: 2.1.1 (2010100)
+- **Docker**: 29.4.0 (API 1.54, BuildKit enabled)
+- **Docker Context**: orbstack (active)
+
+### Container Environment
+- **Base Image**: node:22-alpine
+- **Container pnpm**: 10.33.1 (via corepack)
+- **Container Node**: 22.x
+
+### Test Results (All Successful)
+- ✅ Standard build: `docker build -t hang-repro -f Dockerfile.hang .` → **2.5s**
+- ✅ Docker run: `docker run ... pnpm install` → **2.9s**
+- ✅ Network concurrency 1: `--network-concurrency=1` → **19.4s** (slower but works)
+- ✅ Legacy builder: `DOCKER_BUILDKIT=0` → **2.8s**
+- ✅ Host network: `--network=host` → **3.0s**
+
+### Possible reasons for resolution:
+- **OrbStack improvements**: Version 2.1.1 may have fixed networking issues in build context
+- **pnpm updates**: Version 10.33.1 may have resolved undici connection handling
+- **Docker BuildKit updates**: Newer BuildKit may handle network sandboxing differently
+
+To reproduce the original issue, try with:
+- Earlier OrbStack versions (< 2.1.1)
+- Earlier pnpm versions (closer to when the issue was first reported)
+- More complex dependency trees that stress the connection pool
+
+## Contributing Test Results
+
+Help us map which environments experience the hang:
+
+1. **Capture your environment:**
+   ```bash
+   ./get-env-info.sh > my-environment.md
+   ```
+
+2. **Run all test scenarios:**
+   ```bash
+   ./test-all-scenarios.sh > my-test-results.md
+   ```
+
+3. **Share your results:**
+   - Open an issue with both files attached
+   - Or create a PR adding your results to `TEST_RESULTS.md`
+
+This helps identify the exact conditions that trigger the problem and track when it gets fixed.
